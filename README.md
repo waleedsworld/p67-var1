@@ -11,6 +11,8 @@ finger. Scratch it. Reveal it. Try not to smile.
 No frameworks, no build step, no npm install marathon. It's one honest `index.html`
 you can open in a browser and it just goes.
 
+![justScratch it! landing page with the live 3D scratch card](assets/demo.png)
+
 ---
 
 ## ✨ Highlights
