@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://waleedsworld.github.io/p67-var1/sitemap.xml
