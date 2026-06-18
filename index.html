@@ -446,7 +446,7 @@
       <a href="#outcomes">For Your Team</a>
       <a href="#proof">Results</a>
     </div>
-    <button class="btn btn-primary" onclick="scrollToSamples()">Request Free Samples →</button>
+    <button class="btn btn-primary" onclick="scrollToSamples('nav')">Request Free Samples →</button>
   </div>
 </nav>
 
@@ -459,7 +459,7 @@
       <h1>Recognition your people <em>actually</em> <span class="mark">feel</span> in their hands.</h1>
       <p class="hero-sub">Generic gift cards get forgotten. A custom scratch-off card is a moment — anticipation, reveal, and a story worth telling. Built for HR teams who need recognition that lands.</p>
       <div class="hero-cta">
-        <button class="btn btn-lime" onclick="scrollToSamples()">Request Free Samples</button>
+        <button class="btn btn-lime" id="heroCtaBtn" onclick="scrollToSamples('hero')">Request Free Samples</button>
         <button class="btn btn-ghost" onclick="document.getElementById('diagnostic').scrollIntoView({behavior:'smooth'})">See if it fits your team</button>
       </div>
       <div class="hero-trust">
@@ -532,7 +532,7 @@
             <div class="pl-k">Recommended play</div>
             <div class="pl-t" id="resPlay">Start with a single milestone card pilot — low cost, fast read on engagement.</div>
           </div>
-          <button class="btn btn-lime" onclick="scrollToSamples()">Get samples for this play →</button>
+          <button class="btn btn-lime" onclick="scrollToSamples('diagnostic')">Get samples for this play →</button>
         </div>
       </div>
     </div>
@@ -660,6 +660,102 @@
 </footer>
 
 <script>
+/* ========================================================
+   LIGHTWEIGHT A/B TESTING HARNESS
+   Zero dependencies. Deterministic, sticky per-visitor
+   variant assignment (persisted in localStorage) plus a
+   single pluggable event hook you can wire to any analytics
+   backend. Nothing here talks to the network on its own.
+   ======================================================== */
+const AB = (function(){
+  const STORE_KEY   = 'jsi_ab_assignments';
+  const VISITOR_KEY = 'jsi_ab_vid';
+  const subscribers = [];
+
+  function safeGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function safeSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+  /* Stable, anonymous per-visitor id — survives reloads. */
+  function visitorId(){
+    let id = safeGet(VISITOR_KEY);
+    if(!id){
+      id = 'v-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,10);
+      safeSet(VISITOR_KEY, id);
+    }
+    return id;
+  }
+
+  /* FNV-1a 32-bit hash → a stable float in [0,1) for a
+     (visitor, experiment) pair, so bucketing is deterministic. */
+  function hashUnit(str){
+    let h = 0x811c9dc5;
+    for(let i=0;i<str.length;i++){
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return ((h >>> 0) % 100000) / 100000;
+  }
+
+  function loadStore(){ try{ return JSON.parse(safeGet(STORE_KEY)) || {}; }catch(e){ return {}; } }
+  function saveStore(s){ safeSet(STORE_KEY, JSON.stringify(s)); }
+
+  const store = loadStore();
+  const vid   = visitorId();
+
+  /* QA override: ?ab_<experiment>=<variant> forces a bucket. */
+  function forced(experiment){
+    try{ return new URLSearchParams(location.search).get('ab_' + experiment); }
+    catch(e){ return null; }
+  }
+
+  /* assign(experiment, variants[, weights]) → variant key.
+     Sticky per visitor; optional relative weights (same length). */
+  function assign(experiment, variants, weights){
+    if(!variants || !variants.length) return null;
+    const override = forced(experiment);
+    if(override && variants.indexOf(override) !== -1){
+      track('assign', {experiment, variant:override, forced:true});
+      return override;
+    }
+    if(store[experiment] && variants.indexOf(store[experiment]) !== -1){
+      return store[experiment];
+    }
+    const w = (weights && weights.length === variants.length) ? weights.slice() : variants.map(()=>1);
+    const total = w.reduce((a,b)=>a+b,0) || 1;
+    let r = hashUnit(vid + ':' + experiment) * total;
+    let chosen = variants[variants.length-1];
+    for(let i=0;i<variants.length;i++){
+      if(r < w[i]){ chosen = variants[i]; break; }
+      r -= w[i];
+    }
+    store[experiment] = chosen;
+    saveStore(store);
+    track('assign', {experiment, variant:chosen, forced:false});
+    return chosen;
+  }
+
+  function variantOf(experiment){ return store[experiment] || null; }
+
+  /* track(event, props) — the single event hook. Fans out to
+     registered subscribers, a DOM CustomEvent ('ab:event'), and
+     window.dataLayer if a tag manager is present. */
+  function track(event, props){
+    const payload = Object.assign(
+      { event, vid, ts: Date.now(), experiments: Object.assign({}, store) },
+      props || {}
+    );
+    subscribers.forEach(fn=>{ try{ fn(payload); }catch(e){} });
+    try{ window.dispatchEvent(new CustomEvent('ab:event', {detail:payload})); }catch(e){}
+    if(Array.isArray(window.dataLayer)) window.dataLayer.push(Object.assign({event:'ab_'+event}, payload));
+    if(AB.debug){ try{ console.debug('[ab]', event, payload); }catch(e){} }
+    return payload;
+  }
+
+  function on(fn){ if(typeof fn==='function') subscribers.push(fn); return AB; }
+
+  return { assign, variantOf, track, on, vid, debug:false };
+})();
+
 /* ========================================================
    PERSONA + REVEAL DATA
    ======================================================== */
@@ -974,6 +1070,7 @@ PERSONAS.forEach((p,i)=>{
     document.querySelectorAll('.persona-chip').forEach(c=>c.classList.remove('active'));
     chip.classList.add('active');
     activePersona = p;
+    AB.track('persona_select', {persona:p.id});
     applyPersona(p);
   };
   personaRow.appendChild(chip);
@@ -1096,7 +1193,8 @@ document.querySelectorAll('.steps .step, .icp-grid .icp').forEach((el,i)=>{
 /* ========================================================
    SAMPLE FORM + HELPERS
    ======================================================== */
-function scrollToSamples(){
+function scrollToSamples(source){
+  AB.track('cta_click', {target:'samples', source: source || 'unknown', persona: activePersona && activePersona.id});
   document.getElementById('samples').scrollIntoView({behavior:'smooth'});
 }
 function submitSamples(){
@@ -1104,8 +1202,14 @@ function submitSamples(){
   if(!email || !email.includes('@')){
     document.getElementById('fEmail').style.borderColor = 'var(--coral)';
     document.getElementById('fEmail').focus();
+    AB.track('sample_submit_invalid');
     return;
   }
+  AB.track('sample_submit', {
+    persona: activePersona && activePersona.id,
+    team: document.getElementById('fTeam').value,
+    signals: selected.size
+  });
   document.getElementById('sampleForm').style.display = 'none';
   document.getElementById('sampleSuccess').classList.add('show');
 }
@@ -1122,8 +1226,32 @@ function foilFallback(){
   if(rl){ rl.style.opacity = '1'; rl.style.transform = 'none'; }
 }
 
+/* ========================================================
+   ACTIVE EXPERIMENTS
+   Each experiment gets a sticky variant per visitor and
+   re-skins the page. Add more by calling AB.assign(...) and
+   branching on the returned variant.
+   ======================================================== */
+function initExperiments(){
+  // Experiment: hero primary-CTA copy (3-way, equal split).
+  const HERO_CTA = {
+    control: 'Request Free Samples',
+    action:  'Get My Free Sample Pack',
+    value:   'Send Me Free Cards →'
+  };
+  const v = AB.assign('hero_cta_copy', Object.keys(HERO_CTA));
+  const btn = document.getElementById('heroCtaBtn');
+  if(btn && HERO_CTA[v]){
+    btn.textContent = HERO_CTA[v];
+    btn.dataset.abVariant = v;
+  }
+
+  AB.track('page_view', {path: location.pathname});
+}
+
 /* boot */
 window.addEventListener('load', ()=>{
+  initExperiments();
   if(typeof THREE === 'undefined'){
     applyPersona(activePersona);
     foilFallback();
