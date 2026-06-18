@@ -2,6 +2,15 @@
 
 > Employee recognition your people **actually feel** in their hands.
 
+<p align="center">
+  <img src="https://img.shields.io/badge/build-no%20build%20step-1f6b45?style=flat-square" alt="No build step" />
+  <img src="https://img.shields.io/badge/stack-vanilla%20JS-e8b23a?style=flat-square" alt="Vanilla JS" />
+  <img src="https://img.shields.io/badge/3D-Three.js%20r128-134a30?style=flat-square" alt="Three.js r128" />
+  <img src="https://img.shields.io/badge/HTML5-canvas-c7f04a?style=flat-square&labelColor=333" alt="HTML5 canvas" />
+  <img src="https://img.shields.io/badge/dependencies-0%20npm-1f6b45?style=flat-square" alt="Zero npm dependencies" />
+  <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license" />
+</p>
+
 A single-page marketing site for a (delightfully fictional) employee-recognition
 brand that ships custom **scratch-off cards** instead of yet another forgotten gift
 card. The star of the show is a fully interactive **3D scratch card** — powered by
@@ -10,6 +19,12 @@ finger. Scratch it. Reveal it. Try not to smile.
 
 No frameworks, no build step, no npm install marathon. It's one honest `index.html`
 you can open in a browser and it just goes.
+
+<p align="center">
+  <img src="assets/demo.gif" alt="Scratching the interactive 3D card to reveal a reward" width="720" />
+  <br />
+  <sub><i>Placeholder — drop a screen recording of the scratch-to-reveal interaction at <code>assets/demo.gif</code>.</i></sub>
+</p>
 
 ---
 
@@ -81,6 +96,23 @@ That's the whole install guide. No `node_modules`, no bundler, no `.env`.
 
 ---
 
+## 🕹️ Usage
+
+- **Scratch to reveal.** Press and drag across the foil — with a mouse, a trackpad, or
+  a finger on touch. The progress bar under the card fills as you clear it; cross ~85%
+  and the card snaps to its "Revealed!" state.
+- **Switch personas.** Use the persona chips above the card to re-skin the foil color,
+  icon, and reward copy on the fly — great for showing a prospect their own world.
+- **Run the diagnostic.** Scroll to *"Does it fit your team?"*, tick the signals that
+  match your workplace, and read the recommended recognition play it returns instantly.
+- **Request samples.** The final CTA form validates the email inline and shows a
+  success state — no backend required for the demo.
+
+> **Tip:** on a device without WebGL (or if the CDN is blocked), the card degrades
+> gracefully to its revealed artwork, so the page never looks broken.
+
+---
+
 ## 🧩 How it's built
 
 | Piece | What it does |
@@ -95,6 +127,23 @@ The foil is painted procedurally — gradient, diagonal sheen streaks, speckle, 
 frame, and the "SCRATCH TO WIN" print — then handed to Three.js as a `CanvasTexture`.
 When you scratch, we punch transparent circles into that same canvas and flag the
 texture for an update. That's the whole trick.
+
+### Architecture at a glance
+
+```
+index.html
+├── <head>       fonts, meta/OG tags, Three.js r128 (CDN)
+├── <style>      design tokens in :root  →  layout, components, responsive rules
+├── markup       hero · persona switcher · diagnostic · stats · samples CTA
+└── <script>
+    ├── PERSONAS[]        persona copy + foil gradients
+    ├── SIGNALS[]         diagnostic inputs
+    ├── drawFoil()        paints the procedural foil onto a 2D <canvas>
+    ├── Three.js scene    lights + tilting mesh using the canvas as CanvasTexture
+    ├── scratch handlers  destination-out brush → progress → reveal at ~85%
+    ├── updateDiagnostic()recommendation logic from ticked signals
+    └── IntersectionObserver  scroll reveals + count-up stats
+```
 
 ---
 
@@ -115,7 +164,9 @@ Live demo — deploying soon.
 
 ---
 
-## 📜 A note
+## 📜 License
+
+Released under the [MIT License](LICENSE) — use it, fork it, ship it.
 
 "justScratch it!" is a concept/demo brand built to show off an interactive product
 landing page. The stats and testimonials are illustrative. Scratch responsibly. 😄
