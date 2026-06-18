@@ -195,6 +195,21 @@
     background:rgba(14,26,20,.5);padding:6px 14px;border-radius:100px;
     backdrop-filter:blur(4px);
   }
+  /* confetti + prize reveal celebration */
+  #confettiCanvas{
+    position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;
+  }
+  .prize-pop{
+    position:absolute;left:50%;top:14px;transform:translate(-50%,-14px) scale(.9);
+    z-index:5;pointer-events:none;opacity:0;
+    transition:opacity .4s ease,transform .45s cubic-bezier(.2,1.4,.4,1);
+    background:var(--lime);color:var(--ink);font-weight:700;font-size:.82rem;
+    letter-spacing:.01em;padding:8px 16px;border-radius:100px;
+    box-shadow:0 10px 24px -8px rgba(0,0,0,.55);
+    display:flex;align-items:center;gap:8px;white-space:nowrap;
+  }
+  .prize-pop.show{opacity:1;transform:translate(-50%,0) scale(1);}
+  .prize-pop .pz-ic{font-size:1.02rem;}
   .stage-foot{
     display:flex;align-items:center;justify-content:space-between;
     margin-top:16px;gap:12px;
@@ -258,6 +273,7 @@
     display:flex;gap:12px;align-items:flex-start;
   }
   .signal:hover{border-color:rgba(199,240,74,.55);background:rgba(199,240,74,.06);}
+  .signal:focus-visible{outline:2px solid var(--lime);outline-offset:2px;border-color:var(--lime);}
   .signal.on{border-color:var(--lime);background:rgba(199,240,74,.12);}
   .sig-check{
     width:22px;height:22px;border-radius:7px;border:1.6px solid rgba(255,255,255,.28);
@@ -483,6 +499,9 @@
           </div>
           <!-- three.js foil -->
           <canvas id="scratch3d"></canvas>
+          <!-- confetti + prize celebration on full reveal -->
+          <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+          <div class="prize-pop" id="prizePop" role="status" aria-live="polite"></div>
           <!-- hint -->
           <div class="scratch-hint" id="scratchHint">
             <div class="coin">$</div>
@@ -698,6 +717,107 @@ const PERSONAS = [
 let activePersona = PERSONAS[0];
 
 /* ========================================================
+   PRIZE REVEAL + CONFETTI CELEBRATION
+   Fully scratching the card "wins" a weighted prize tier —
+   a nod to the real cards' verified-odds prize logic. The
+   badge pops in and a lightweight canvas confetti burst
+   fires (skipped when the visitor prefers reduced motion).
+   ======================================================== */
+const PRIZES = [
+  { label:'Team Lunch, on us',      icon:'🥪', weight:34 },
+  { label:'$50 Recognition Card',   icon:'💳', weight:26 },
+  { label:'Premium Parking Spot',   icon:'🅿️', weight:18 },
+  { label:'An Extra PTO Day',       icon:'🌴', weight:14 },
+  { label:'Grand Prize: Weekend Getaway', icon:'🏆', weight:8 },
+];
+const prizePop = document.getElementById('prizePop');
+const reduceMotion = window.matchMedia &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* pick a prize using its weight as its share of the odds */
+function pickPrize(){
+  const total = PRIZES.reduce((s,p)=>s+p.weight,0);
+  let r = Math.random()*total;
+  for(const p of PRIZES){ if((r-=p.weight)<=0) return p; }
+  return PRIZES[0];
+}
+
+function showPrize(){
+  const p = pickPrize();
+  prizePop.innerHTML = `<span class="pz-ic">${p.icon}</span>You won: ${p.label}`;
+  prizePop.classList.add('show');
+  if(!reduceMotion) burstConfetti();
+}
+function hidePrize(){
+  prizePop.classList.remove('show');
+  stopConfetti();
+}
+
+/* ---- self-contained canvas confetti (no dependencies) ---- */
+const confettiCanvas = document.getElementById('confettiCanvas');
+const confettiCtx = confettiCanvas.getContext('2d');
+const CONFETTI_COLORS = ['#c7f04a','#e8b23a','#e96a4d','#1f6b45','#ffffff'];
+let confettiParts = [], confettiRAF = null;
+
+function sizeConfetti(){
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  confettiCanvas.width  = host.clientWidth  * dpr;
+  confettiCanvas.height = host.clientHeight * dpr;
+  confettiCtx.setTransform(dpr,0,0,dpr,0,0);
+}
+
+function burstConfetti(){
+  sizeConfetti();
+  const W = host.clientWidth, H = host.clientHeight;
+  confettiParts = [];
+  for(let i=0;i<90;i++){
+    confettiParts.push({
+      x: W/2 + (Math.random()-.5)*W*0.4,
+      y: H*0.42,
+      vx: (Math.random()-.5)*7,
+      vy: Math.random()*-8 - 3,
+      size: 4 + Math.random()*5,
+      rot: Math.random()*6.28,
+      vrot: (Math.random()-.5)*0.35,
+      color: CONFETTI_COLORS[(Math.random()*CONFETTI_COLORS.length)|0],
+      life: 0, ttl: 70 + Math.random()*40,
+    });
+  }
+  if(confettiRAF) cancelAnimationFrame(confettiRAF);
+  runConfetti();
+}
+
+function runConfetti(){
+  const W = host.clientWidth, H = host.clientHeight;
+  confettiCtx.clearRect(0,0,W,H);
+  let alive = 0;
+  for(const p of confettiParts){
+    if(p.life>p.ttl) continue;
+    alive++;
+    p.life++;
+    p.vy += 0.22;          // gravity
+    p.vx *= 0.99;          // drag
+    p.x += p.vx; p.y += p.vy;
+    p.rot += p.vrot;
+    confettiCtx.save();
+    confettiCtx.translate(p.x, p.y);
+    confettiCtx.rotate(p.rot);
+    confettiCtx.globalAlpha = Math.max(0, 1 - p.life/p.ttl);
+    confettiCtx.fillStyle = p.color;
+    confettiCtx.fillRect(-p.size/2, -p.size/2, p.size, p.size*0.6);
+    confettiCtx.restore();
+  }
+  if(alive>0){ confettiRAF = requestAnimationFrame(runConfetti); }
+  else { confettiCtx.clearRect(0,0,W,H); confettiRAF = null; }
+}
+
+function stopConfetti(){
+  if(confettiRAF){ cancelAnimationFrame(confettiRAF); confettiRAF = null; }
+  confettiCtx.clearRect(0,0,host.clientWidth,host.clientHeight);
+  confettiParts = [];
+}
+
+/* ========================================================
    THREE.JS — 3D SCRATCH FOIL CARD
    ======================================================== */
 const host = document.getElementById('canvasHost');
@@ -897,6 +1017,7 @@ function markRevealed(){
   // just acknowledge completion. remaining flecks stay until they finish.
   revealed = true;
   document.getElementById('progLabel').textContent = 'Revealed!';
+  showPrize();
 }
 
 function resetCard(){
@@ -913,6 +1034,7 @@ function resetCard(){
   document.getElementById('progPct').textContent = '0%';
   document.getElementById('progLabel').textContent = 'Scratched';
   hint.style.opacity = '1';
+  hidePrize();
 }
 
 /* ---------- pointer handlers ---------- */
@@ -960,6 +1082,7 @@ window.addEventListener('resize', ()=>{
   const w = host.clientWidth, h = host.clientHeight;
   camera.aspect = w/h; camera.updateProjectionMatrix();
   renderer.setSize(w,h);
+  sizeConfetti();
 });
 
 /* ========================================================
@@ -1005,12 +1128,27 @@ const signalList = document.getElementById('signalList');
 SIGNALS.forEach(s=>{
   const el = document.createElement('div');
   el.className = 'signal';
+  // expose each signal as a real checkbox to keyboard + screen-reader users
+  el.setAttribute('role','checkbox');
+  el.setAttribute('tabindex','0');
+  el.setAttribute('aria-checked','false');
+  el.setAttribute('aria-label', s.t + ' — ' + s.d);
   el.innerHTML = `<div class="sig-check">✓</div><div class="sig-text"><b>${s.t}</b><span>${s.d}</span></div>`;
-  el.onclick = ()=>{
-    if(selected.has(s.id)){ selected.delete(s.id); el.classList.remove('on'); }
-    else{ selected.add(s.id); el.classList.add('on'); }
+  const toggle = ()=>{
+    const on = !selected.has(s.id);
+    if(on){ selected.add(s.id); } else { selected.delete(s.id); }
+    el.classList.toggle('on', on);
+    el.setAttribute('aria-checked', String(on));
     updateDiagnostic();
   };
+  el.addEventListener('click', toggle);
+  // Enter or Space toggles, matching native checkbox behaviour
+  el.addEventListener('keydown', (e)=>{
+    if(e.key===' ' || e.key==='Enter' || e.key==='Spacebar'){
+      e.preventDefault();
+      toggle();
+    }
+  });
   signalList.appendChild(el);
 });
 
