@@ -20,6 +20,10 @@ you can open in a browser and it just goes.
   under your pointer with smooth interpolated strokes. A live progress bar tracks how
   much you've scratched, and it only declares "Revealed!" once you've genuinely
   cleared ~85% of it — no cheating.
+- **A real "scratch to win" payoff.** Clear ~85% of the foil and the card actually
+  *pays out* — a weighted prize tier ("Team Lunch, on us", right up to a rare Grand
+  Prize) pops in and a dependency-free canvas confetti burst fires. It quietly skips
+  the animation for anyone with `prefers-reduced-motion` set.
 - **Six personas, one card.** Flip between HR & People Ops, Warehouse, Healthcare,
   Call Center, Construction, and Post-Layoff. The foil color, icon, and reveal copy
   all re-skin themselves instantly.
@@ -29,6 +33,9 @@ you can open in a browser and it just goes.
 - **Counters, scroll reveals, and a marquee** — the little motion touches that make a
   landing page feel alive, all done with a lightweight `IntersectionObserver`.
 - **A sample-request form** with inline email validation and a friendly success state.
+- **Keyboard-friendly diagnostic.** Every signal in the fit check is a proper
+  `role="checkbox"` — tab to it, toggle it with Enter or Space, with an `aria-checked`
+  state and a visible focus ring for keyboard and screen-reader users.
 - **Graceful fallback.** No WebGL or the CDN hiccups? The card quietly shows its
   reward instead of leaving you staring at a broken canvas.
 - **Fully responsive** — the whole experience reflows cleanly down to a phone.
