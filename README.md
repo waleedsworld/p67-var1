@@ -21,9 +21,7 @@ No frameworks, no build step, no npm install marathon. It's one honest `index.ht
 you can open in a browser and it just goes.
 
 <p align="center">
-  <img src="assets/demo.gif" alt="Scratching the interactive 3D card to reveal a reward" width="720" />
-  <br />
-  <sub><i>Placeholder — drop a screen recording of the scratch-to-reveal interaction at <code>assets/demo.gif</code>.</i></sub>
+  <img src="assets/demo.png" alt="justScratch it! landing page with the live 3D scratch card" width="720" />
 </p>
 
 ---
